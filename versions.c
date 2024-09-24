@@ -81,95 +81,184 @@ int add_new_version(file_version * v);
 
 
 return_code create_version(char * filename, char * comment, file_version * result) {
+	struct stat st;
+    
+    // 1. Validar que el archivo existe y es un archivo regular
+    if (stat(filename, &st) != 0 || !S_ISREG(st.st_mode)) {
+        printf("El archivo no existe o no es un archivo regular.\n"); // Mensaje de error
+        return VERSION_ERROR;
+    }
 
-	// Llena a estructura result recibida por referencia.
-	// Debe validar:
-	// 1. Que el archivo exista y sea un archivo regular
-	// 2. Obtiene y guarda en la estructura el HASH del archivo
-	// Llena todos los atributos de la estructura y retorna VERSION_CREATED
-	// En caso de fallar alguna validacion, retorna VERSION_ERROR
+    // 2. Obtener y guardar el hash del archivo
+    if (get_file_hash(filename, result->hash) == NULL) {
+        printf("Error al obtener el hash del archivo.\n"); // Mensaje de error
+        return VERSION_ERROR;
+    }
 
-	return VERSION_ERROR;
+    // 3. Llenar la estructura result
+    strncpy(result->filename, filename, sizeof(result->filename) - 1);
+    result->filename[sizeof(result->filename) - 1] = '\0';
+    strncpy(result->comment, comment, sizeof(result->comment) - 1);
+    result->comment[sizeof(result->comment) - 1] = '\0';
 
+    return VERSION_CREATED;
 }
 
 return_code add(char * filename, char * comment) {
 
 	file_version v;
+    return_code result;
 
-	// 1. Crea la nueva version en memoria
-	// Si la operacion falla, retorna VERSION_ERROR
-	// create_version(filename, comment, &v)
+    // 1. Crear la nueva versión en memoria
+    result = create_version(filename, comment, &v);
+    if (result != VERSION_CREATED) {
+        printf("Error al crear la versión: %d\n", result); // Mensaje de error
+        return result;
+    }
 
-	// 2. Verifica si ya existe una version con el mismo hash
-	// Retorna VERSION_ALREADY_EXISTS si ya existe
-	//version_exists(filename, v.hash)
+    // 2. Verificar si ya existe una versión con el mismo hash
+    if (version_exists(v.filename, v.hash) == 1) {
+        return VERSION_ALREADY_EXISTS;
+    }
 
-	// 3. Almacena el archivo en el repositorio.
-	// El nombre del archivo dentro del repositorio es su hash (sin extension)
-	// Retorna VERSION_ERROR si la operacion falla
-	//store_file(filename, v.hash)
+    // 3. Almacenar el archivo en el repositorio
+    if (store_file(v.filename, v.hash) != 1) {
+        printf("Error al almacenar el archivo: %s\n", v.filename); // Mensaje de error
+        return VERSION_ERROR;
+    }
 
-	// 4. Agrega un nuevo registro al archivo versions.db
-	// Si no puede adicionar el registro, se debe borrar el archivo almacenado en el paso anterior
-	// Si la operacion falla, retorna VERSION_ERROR
-	//add_new_version(&v)
+    // 4. Agregar un nuevo registro al archivo versions.db
+    if (add_new_version(&v) != 1) {
+        return VERSION_ERROR;
+    }
 
-	// Si la operacion es exitosa, retorna VERSION_ADDED
-	return VERSION_ERROR;
+    return VERSION_ADDED;
 }
 
 int add_new_version(file_version * v) {
-	FILE * fp;
+	FILE *fp = fopen(".versions/versions.db", "ab");
+    if (!fp) return 0;
 
-	// Adiciona un nuevo registro (estructura) al archivo versions.db
-	return 0;
+    if(fwrite(v, sizeof(file_version), 1, fp) != 1){
+
+    	fclose(fp);
+		return 0;
+
+	}
+	fclose(fp);
+    return 1;
 }
 
 
 void list(char * filename) {
+	FILE *fp;
+    file_version r;
+    int found = 0;
 
-	//Abre el la base de datos de versiones (versions.db)
-	//Muestra los registros cuyo nombre coincide con filename.
-	//Si filename es NULL, muestra todos los registros.
+    fp = fopen(".versions/versions.db", "rb");
+    if (fp == NULL) {
+        perror("fopen");
+        return;
+    }
+
+    while (fread(&r, sizeof(file_version), 1, fp) == 1) {
+        if (filename == NULL || strcmp(r.filename, filename) == 0) {
+            printf("Archivo: %s\n", r.filename);
+            printf("Hash: %s\n", r.hash);
+            printf("Comentario: %s\n", r.comment);
+            printf("--------------------------------\n");
+            found = 1;
+        }
+    }
+
+    if (!found) {
+        if (filename != NULL) {
+            printf("No se encontraron versiones para el archivo: %s\n", filename);
+        } else {
+            printf("No se encontraron archivos en el repositorio.\n");
+        }
+    }
+
+    fclose(fp);
 
 }
 
 char *get_file_hash(char * filename, char * hash) {
 	char *comando;
 	FILE * fp;
-
 	struct stat s;
 
-	//Verificar que el archivo existe y que se puede obtener el hash
-	if (stat(filename, &s) < 0 || !S_ISREG(s.st_mode)) {
+	if(stat(filename, &s) < 0 || !S_ISREG(s.st_mode)){
 		perror("stat");
 		return NULL;
 	}
 
 	sha256_hash_file_hex(filename, hash);
-
+	
 	return hash;
 
 }
 
 int copy(char * source, char * destination) {
-	// Copia el contenido de source a destination (se debe usar open-read-write-close, o fopen-fread-fwrite-fclose)
+	FILE *src = fopen(source, "rb");
+    if (!src) return -1;
+
+    FILE *dst = fopen(destination, "wb");
+    if (!dst) {
+        fclose(src);
+        return -1;
+    }
+
+    char buffer[2048];
+    size_t bytes;
+    while ((bytes = fread(buffer, 1, sizeof(buffer), src)) > 0) {
+        fwrite(buffer, 1, bytes, dst);
+    }
+
+    fclose(src);
+    fclose(dst);
+    return 0;
 }
 
 int version_exists(char * filename, char * hash) {
+	FILE *fp = fopen("versions.db", "rb");
+    if (!fp) return 0;
 
-	// Verifica si en la bd existe un registro que coincide con filename y hash
-	return 1;
+    file_version v;
+    while (fread(&v, sizeof(file_version), 1, fp)) {
+        if (strcmp(v.filename, filename) == 0 && strcmp(v.hash, hash) == 0) {
+            fclose(fp);
+            return 1;
+        }
+    }
+
+    fclose(fp);
+    return 0;
 }
 
 int get(char * filename, int version) {
+	FILE *fp;
+    file_version r;
+    int current_version = 0;
 
-	file_version r;
+    fp = fopen(".versions/versions.db", "rb");
+    if (fp == NULL) {
+        perror("fopen");
+        return 0;
+    }
 
-	//1. Abre la BD y busca el registro r que coincide con filename y version
-	//retrieve_file(r.hash, r.filename)
-	return 0;
+    while (fread(&r, sizeof(file_version), 1, fp) == 1) {
+        if (strcmp(r.filename, filename) == 0) {
+            if (current_version == version) {
+                fclose(fp);
+                return retrieve_file(r.hash, filename);
+            }
+            current_version++;
+        }
+    }
+
+    fclose(fp);
+    return 0;
 }
 
 
