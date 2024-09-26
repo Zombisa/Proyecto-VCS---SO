@@ -3,6 +3,7 @@
  * @brief Sistema de Control de Versiones
  * @author Erwin Meza Vega <emezav@gmail.com>
  * @author Isabela Sanchez Saavedra <isanchez@unicauca.edu.co>
+ * @author Isabela Mosquera Fernandez <isabelamosquera@unicauca.edu.co>
  * Sistema de Control de Versiones
  * Uso:
  *      versions add ARCHIVO "Comentario" : Adiciona una version del archivo al repositorio

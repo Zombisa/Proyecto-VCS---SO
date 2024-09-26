@@ -1,5 +1,5 @@
-Elaborado por: Erwin Meza Vega <emezav@unicauca.edu.co>, 
-               Isabela Sanchez Saavedra <isanchez@unicauca.edu.co>	
+Elaborado por: Erwin Meza Vega <emezav@unicauca.edu.co>\n
+Modificado por: Isabela Sanchez Saavedra <isanchez@unicauca.edu.co>, Isabela Mosquera Fernandez <isabelamosquera@unicauca.edu.co>
 
 Los Sistemas de Control de Versiones (VCS) permiten guardar el rastro
 de las modificaciones sobre determinados elementos. En el contexto de este

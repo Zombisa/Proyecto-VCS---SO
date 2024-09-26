@@ -2,7 +2,6 @@
  * @file
  * @brief API de gestion de versiones
  * @author Erwin Meza Vega <emezav@unicauca.edu.co>
- * @author Isabela Sanchez Saavedra <isanchez@unicauca.edu.co>
  * @copyright MIT License
 */
 

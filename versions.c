@@ -3,6 +3,7 @@
  * @brief Implementacion del API de gestion de versiones
  * @author Erwin Meza Vega <emezav@unicauca.edu.co>
  * @author Isabela Sanchez Saavedra <isanchez@unicauca.edu.co>
+ * @author Isabela Mosquera Fernandez <isabelamosquera@unicauca.edu.co>
  * @copyright MIT License
 */
 
@@ -107,10 +108,12 @@ return_code create_version(char * filename, char * comment, file_version * resul
 return_code add(char * filename, char * comment) {
 
 	file_version v;
-    return_code result;
+     return_code result;
+
 
     // 1. Crear la nueva versión en memoria
     result = create_version(filename, comment, &v);
+    
     if (result != VERSION_CREATED) {
         printf("Error al crear la versión: %d\n", result); // Mensaje de error
         return result;
@@ -140,7 +143,6 @@ int add_new_version(file_version * v) {
     if (!fp) return 0;
 
     if(fwrite(v, sizeof(file_version), 1, fp) != 1){
-
     	fclose(fp);
 		return 0;
 
@@ -200,28 +202,42 @@ char *get_file_hash(char * filename, char * hash) {
 }
 
 int copy(char * source, char * destination) {
-	FILE *src = fopen(source, "rb");
-    if (!src) return -1;
-
-    FILE *dst = fopen(destination, "wb");
-    if (!dst) {
-        fclose(src);
-        return -1;
-    }
-
-    char buffer[2048];
+	FILE *src, *dest;
+    char buffer[1024];
     size_t bytes;
-    while ((bytes = fread(buffer, 1, sizeof(buffer), src)) > 0) {
-        fwrite(buffer, 1, bytes, dst);
+
+    src = fopen(source, "rb");
+    if (!src){
+        perror("Error al abrir el archivo fuente en modo lectura binaria");
+        return 0; 
     }
 
+    dest = fopen(destination, "wb");
+    if (!dest) {
+        perror("Error al abrir el archivo destino en modo escritura binaria");
+        fclose(src);
+        return 0; 
+    }
+
+    // Lee del archivo fuente y escribe en el archivo destino
+    while ((bytes = fread(buffer, 1, sizeof(buffer), src)) > 0) {
+        if (fwrite(buffer, 1, bytes, dest) != bytes) {
+            perror("Error al escribir en el archivo destino");
+            fclose(src);
+            fclose(dest);
+            return 0;
+        }
+    }
+
+    // Cierra ambos archivos
     fclose(src);
-    fclose(dst);
-    return 0;
+    fclose(dest);
+
+    return 1;
 }
 
 int version_exists(char * filename, char * hash) {
-	FILE *fp = fopen("versions.db", "rb");
+	FILE *fp = fopen(".versions/versions.db", "rb");
     if (!fp) return 0;
 
     file_version v;
@@ -264,13 +280,14 @@ int get(char * filename, int version) {
 
 int store_file(char * filename, char * hash) {
 	char dst_filename[PATH_MAX];
-	snprintf(dst_filename, PATH_MAX, "%s/%s", VERSIONS_DIR, hash);
+	snprintf(dst_filename, PATH_MAX, "%s/%s", VERSIONS_DIR, hash);    
 	return copy(filename, dst_filename);
 }
 
 int retrieve_file(char * hash, char * filename) {
 	char src_filename[PATH_MAX];
 	snprintf(src_filename, PATH_MAX, "%s/%s", VERSIONS_DIR, hash);
+
 	return copy(src_filename, filename);
 }
 
