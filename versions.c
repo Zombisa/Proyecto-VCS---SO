@@ -156,6 +156,7 @@ void list(char * filename) {
 	FILE *fp;
     file_version r;
     int found = 0;
+    int num = 1;
 
     fp = fopen(".versions/versions.db", "rb");
     if (fp == NULL) {
@@ -165,6 +166,9 @@ void list(char * filename) {
 
     while (fread(&r, sizeof(file_version), 1, fp) == 1) {
         if (filename == NULL || strcmp(r.filename, filename) == 0) {
+            if (filename != NULL) {
+                printf("Version: %d\n", num++);
+            }
             printf("Archivo: %s\n", r.filename);
             printf("Hash: %s\n", r.hash);
             printf("Comentario: %s\n", r.comment);
@@ -255,7 +259,7 @@ int version_exists(char * filename, char * hash) {
 int get(char * filename, int version) {
 	FILE *fp;
     file_version r;
-    int current_version = 0;
+    int current_version = 1;
 
     fp = fopen(".versions/versions.db", "rb");
     if (fp == NULL) {
@@ -290,4 +294,3 @@ int retrieve_file(char * hash, char * filename) {
 
 	return copy(src_filename, filename);
 }
-
